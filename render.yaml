@@ -1,0 +1,15 @@
+services:
+  - type: web
+    name: pulsehook-test-environment
+    runtime: node
+    plan: free
+    buildCommand: npm install
+    startCommand: npm start
+    healthCheckPath: /
+    envVars:
+      - key: NODE_ENV
+        value: production
+      - key: DEMO_ADMIN_TOKEN
+        generateValue: true
+      - key: SLOW_DELAY_MS
+        value: "5000"

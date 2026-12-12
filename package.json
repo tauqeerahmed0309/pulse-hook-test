@@ -1,0 +1,29 @@
+{
+  "name": "pulsehook-test-environment",
+  "version": "1.0.0",
+  "description": "Standalone testing and simulation web application for monitoring demonstrations with PulseHook.",
+  "main": "server.js",
+  "scripts": {
+    "start": "node server.js",
+    "dev": "node --watch server.js",
+    "test": "node --test tests/server.test.js"
+  },
+  "engines": {
+    "node": ">=18.0.0"
+  },
+  "keywords": [
+    "pulsehook",
+    "monitoring",
+    "health-check",
+    "express",
+    "testing",
+    "render"
+  ],
+  "license": "MIT",
+  "dependencies": {
+    "dotenv": "^16.4.7",
+    "express": "^4.21.2",
+    "express-rate-limit": "^7.5.0",
+    "helmet": "^8.0.0"
+  }
+}

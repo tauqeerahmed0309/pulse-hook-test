@@ -1,0 +1,298 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>PulseHook Test Environment</title>
+  <link rel="stylesheet" href="/styles.css">
+</head>
+<body>
+  <div class="app-shell">
+    <header class="topbar">
+      <div class="topbar-brand">
+        <div class="brand-mark" aria-hidden="true">
+          <span class="pulse-ring"></span>
+          <span class="pulse-core"></span>
+        </div>
+        <div>
+          <h1>PulseHook Test Environment</h1>
+          <p class="subtitle">Independent Monitoring Target &amp; Failure Simulation Console</p>
+        </div>
+      </div>
+
+      <div class="topbar-meta">
+        <div class="server-pill" id="overallServerBadge" data-state="healthy">
+          <span class="status-dot" aria-hidden="true"></span>
+          <span id="overallServerText">Server Operational</span>
+        </div>
+        <div class="meta-chips">
+          <span class="meta-chip" id="envBadge">env: --</span>
+          <span class="meta-chip" id="uptimeBadge">uptime: --</span>
+        </div>
+        <div class="refresh-controls">
+          <label class="toggle-inline">
+            <input type="checkbox" id="autoRefreshToggle" checked>
+            <span>Auto-refresh (5s)</span>
+          </label>
+          <button type="button" class="btn btn-ghost btn-sm" id="refreshNowBtn">Refresh</button>
+        </div>
+      </div>
+    </header>
+
+    <div id="feedbackBanner" class="feedback-banner hidden" role="status" aria-live="polite">
+      <span id="feedbackMessage"></span>
+      <button type="button" class="feedback-close" id="dismissFeedbackBtn" aria-label="Dismiss notification">&times;</button>
+    </div>
+
+    <main class="dashboard-main">
+      <!-- KPI Status Overview -->
+      <section class="kpi-grid" aria-label="Live service telemetry">
+        <article class="card kpi-card" id="healthKpiCard">
+          <div class="kpi-header">
+            <span class="kpi-label">Health Endpoint (<code>/health</code>)</span>
+            <span class="badge" id="healthCodeBadge">HTTP 200</span>
+          </div>
+          <div class="kpi-value-row">
+            <span class="indicator-dot" id="healthIndicatorDot" aria-hidden="true"></span>
+            <strong class="kpi-value" id="healthStatusText">Healthy</strong>
+          </div>
+          <p class="kpi-foot" id="healthFootText">Returning HTTP 200 OK for PulseHook checks</p>
+        </article>
+
+        <article class="card kpi-card">
+          <div class="kpi-header">
+            <span class="kpi-label">Current Simulation Mode</span>
+            <span class="badge badge-neutral" id="modeShortBadge">healthy</span>
+          </div>
+          <div class="kpi-value-row">
+            <strong class="kpi-value kpi-value-sm" id="simulationModeText">Healthy (Default)</strong>
+          </div>
+          <p class="kpi-foot" id="unstableSummaryText">Unstable endpoint: fail every 3rd request (503)</p>
+        </article>
+
+        <article class="card kpi-card">
+          <div class="kpi-header">
+            <span class="kpi-label">Server Response Time</span>
+            <button type="button" class="btn btn-ghost btn-xs" id="probeHealthBtn">Probe /health</button>
+          </div>
+          <div class="kpi-value-row">
+            <strong class="kpi-value mono" id="responseTimeText">-- ms</strong>
+          </div>
+          <p class="kpi-foot" id="responseTimeFoot">/slow target delay: 5000 ms &bull; Total hits: 0</p>
+        </article>
+      </section>
+
+      <!-- Simulation Controls & Admin Auth -->
+      <section class="card controls-section" aria-labelledby="controlsHeading">
+        <div class="section-header">
+          <div>
+            <h2 id="controlsHeading">Simulation Controls</h2>
+            <p class="section-desc">
+              Changes persist in backend memory and immediately affect API and PulseHook monitor responses.
+            </p>
+          </div>
+
+          <div class="auth-status-group">
+            <span class="badge" id="authStatusBadge">Locked (Read-Only)</span>
+            <button type="button" class="btn btn-ghost btn-sm hidden" id="lockBtn">Lock Controls</button>
+          </div>
+        </div>
+
+        <form id="adminLoginForm" class="auth-bar" autocomplete="off">
+          <label for="adminTokenInput" class="auth-label">Admin Token</label>
+          <input
+            type="password"
+            id="adminTokenInput"
+            class="input-control"
+            placeholder="Enter DEMO_ADMIN_TOKEN to unlock simulation controls"
+            autocomplete="off"
+            required
+          >
+          <button type="submit" class="btn btn-primary" id="unlockBtn">Unlock Controls</button>
+        </form>
+
+        <p id="tokenUnconfiguredAlert" class="inline-warning hidden">
+          <code>DEMO_ADMIN_TOKEN</code> is not configured on the server. Set it in your environment variables to enable simulation controls.
+        </p>
+
+        <div class="controls-grid">
+          <div class="control-group">
+            <h3>Primary Health &amp; Recovery</h3>
+            <div class="button-row">
+              <button type="button" class="btn btn-danger sim-btn" id="simulateFailBtn" disabled>
+                Simulate Failure (/health &rarr; 503)
+              </button>
+              <button type="button" class="btn btn-success sim-btn" id="recoverServiceBtn" disabled>
+                Recover Service (/health &rarr; 200)
+              </button>
+              <button type="button" class="btn btn-secondary sim-btn" id="resetStateBtn" disabled>
+                Reset to Default Healthy
+              </button>
+            </div>
+          </div>
+
+          <div class="control-group">
+            <h3>Slow Response Simulation (<code>/slow</code>)</h3>
+            <div class="slow-controls">
+              <label class="field-group">
+                <span>Delay Duration</span>
+                <select id="slowDelaySelect" class="input-control">
+                  <option value="3000">3,000 ms (3s)</option>
+                  <option value="5000" selected>5,000 ms (5s default)</option>
+                  <option value="8000">8,000 ms (8s)</option>
+                  <option value="10000">10,000 ms (10s)</option>
+                </select>
+              </label>
+              <label class="toggle-inline">
+                <input type="checkbox" id="slowApplyHealthCheckbox">
+                <span>Also delay /health</span>
+              </label>
+              <button type="button" class="btn btn-warning sim-btn" id="simulateSlowBtn" disabled>
+                Simulate Slow Response
+              </button>
+            </div>
+          </div>
+
+          <div class="control-group control-group-wide">
+            <h3>Intermittent Failure Configuration (<code>/api/unstable</code>)</h3>
+            <form id="unstableForm" class="unstable-controls">
+              <label class="field-group">
+                <span>Pattern Mode</span>
+                <select id="unstableModeSelect" class="input-control">
+                  <option value="every-n" selected>Every N requests</option>
+                  <option value="always-fail">Always fail</option>
+                  <option value="always-pass">Always pass</option>
+                </select>
+              </label>
+              <label class="field-group">
+                <span>Fail Every N</span>
+                <input type="number" id="unstableFailEveryInput" class="input-control input-sm" min="1" max="100" value="3">
+              </label>
+              <label class="field-group">
+                <span>Fail Status</span>
+                <select id="unstableFailStatusSelect" class="input-control">
+                  <option value="503" selected>503 Service Unavailable</option>
+                  <option value="500">500 Internal Server Error</option>
+                  <option value="502">502 Bad Gateway</option>
+                  <option value="504">504 Gateway Timeout</option>
+                </select>
+              </label>
+              <label class="toggle-inline">
+                <input type="checkbox" id="unstableResetCounterCheckbox" checked>
+                <span>Reset counter</span>
+              </label>
+              <button type="submit" class="btn btn-primary sim-btn" id="applyUnstableBtn" disabled>
+                Apply Unstable Config
+              </button>
+            </form>
+          </div>
+        </div>
+      </section>
+
+      <!-- Two-column layout: Endpoints Reference + Live Inspector & Activity Log -->
+      <section class="workspace-grid">
+        <article class="card endpoints-card" aria-labelledby="endpointsHeading">
+          <div class="section-header">
+            <div>
+              <h2 id="endpointsHeading">API Endpoint Reference</h2>
+              <p class="section-desc">Click <strong>Test Live</strong> on any endpoint to inspect its real HTTP response and latency.</p>
+            </div>
+          </div>
+
+          <div class="table-wrapper">
+            <table class="endpoints-table">
+              <thead>
+                <tr>
+                  <th>Endpoint</th>
+                  <th>Monitor Type</th>
+                  <th>Behavior</th>
+                  <th>Hits</th>
+                  <th>Action</th>
+                </tr>
+              </thead>
+              <tbody>
+                <tr>
+                  <td><code class="method-get">GET</code> <code>/</code></td>
+                  <td>HTTP Uptime</td>
+                  <td>Dashboard HTML (HTTP 200)</td>
+                  <td class="mono" id="hits-root">0</td>
+                  <td><button type="button" class="btn btn-ghost btn-xs test-endpoint-btn" data-endpoint="/">Test Live</button></td>
+                </tr>
+                <tr>
+                  <td><code class="method-get">GET</code> <code>/health</code></td>
+                  <td>HTTP &amp; JSON</td>
+                  <td>200 healthy / 503 failed</td>
+                  <td class="mono" id="hits-health">0</td>
+                  <td><button type="button" class="btn btn-ghost btn-xs test-endpoint-btn" data-endpoint="/health">Test Live</button></td>
+                </tr>
+                <tr>
+                  <td><code class="method-get">GET</code> <code>/api/status</code></td>
+                  <td>JSON Validation</td>
+                  <td>Status, mode, metrics &amp; log</td>
+                  <td class="mono" id="hits-status">0</td>
+                  <td><button type="button" class="btn btn-ghost btn-xs test-endpoint-btn" data-endpoint="/api/status">Test Live</button></td>
+                </tr>
+                <tr>
+                  <td><code class="method-get">GET</code> <code>/keyword</code></td>
+                  <td>Keyword Match</td>
+                  <td>Contains <code>PULSEHOOK_TEST_OK</code></td>
+                  <td class="mono" id="hits-keyword">0</td>
+                  <td><button type="button" class="btn btn-ghost btn-xs test-endpoint-btn" data-endpoint="/keyword">Test Live</button></td>
+                </tr>
+                <tr>
+                  <td><code class="method-get">GET</code> <code>/fail</code></td>
+                  <td>Alert Trigger</td>
+                  <td>Always returns HTTP 503</td>
+                  <td class="mono" id="hits-fail">0</td>
+                  <td><button type="button" class="btn btn-ghost btn-xs test-endpoint-btn" data-endpoint="/fail">Test Live</button></td>
+                </tr>
+                <tr>
+                  <td><code class="method-get">GET</code> <code>/slow</code></td>
+                  <td>Response Time</td>
+                  <td>Delays ~5s, returns HTTP 200</td>
+                  <td class="mono" id="hits-slow">0</td>
+                  <td><button type="button" class="btn btn-ghost btn-xs test-endpoint-btn" data-endpoint="/slow">Test Live</button></td>
+                </tr>
+                <tr>
+                  <td><code class="method-get">GET</code> <code>/api/unstable</code></td>
+                  <td>Intermittent</td>
+                  <td>Deterministic fail pattern</td>
+                  <td class="mono" id="hits-unstable">0</td>
+                  <td><button type="button" class="btn btn-ghost btn-xs test-endpoint-btn" data-endpoint="/api/unstable">Test Live</button></td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+
+          <div class="inspector-box" aria-live="polite">
+            <div class="inspector-header">
+              <span>Live Response Inspector: <code id="inspectorEndpoint">/health</code></span>
+              <div class="inspector-meta">
+                <span class="badge badge-neutral" id="inspectorStatus">Not tested</span>
+                <span class="mono" id="inspectorLatency">-- ms</span>
+              </div>
+            </div>
+            <pre id="inspectorBody" class="inspector-pre">Click "Test Live" on any endpoint above to inspect its live response.</pre>
+          </div>
+        </article>
+
+        <article class="card activity-card" aria-labelledby="activityHeading">
+          <div class="section-header">
+            <div>
+              <h2 id="activityHeading">Recent Activity Log</h2>
+              <p class="section-desc">Server-side timeline of state changes and simulation events.</p>
+            </div>
+            <span class="badge badge-neutral" id="activityCountBadge">0 events</span>
+          </div>
+
+          <ul id="activityLogList" class="activity-list">
+            <li class="activity-empty">Loading server activity log...</li>
+          </ul>
+        </article>
+      </section>
+    </main>
+  </div>
+
+  <script src="/app.js"></script>
+</body>
+</html>
